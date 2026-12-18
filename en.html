@@ -36,7 +36,10 @@ nav.bot button.on{color:var(--pri);font-weight:700}
 .big.long{font-size:28px}
 .rom{color:var(--pri);font-size:15px;letter-spacing:.2px}
 .ja{font-weight:700}.mut{color:var(--mut);font-size:13px}
-body.norom .rom:not(.rev),body.noth .thl.hide:not(.rev){filter:blur(6px);cursor:pointer;user-select:none}
+body.norom .rom,body.noth .thl.hide{display:none}
+.swc{position:relative;touch-action:pan-y;user-select:none;-webkit-user-select:none;min-height:240px;display:flex;flex-direction:column;justify-content:center;cursor:pointer;transition:transform .2s}.swc.drag{transition:none}
+.swc .lab{position:absolute;top:10px;font-weight:700;font-size:14px;opacity:0;padding:1px 10px;border-radius:8px;border:2px solid}.swc .lab.l{left:10px;color:var(--ng)}.swc .lab.r{right:10px;color:var(--ok)}
+.swc.flip{animation:fl .22s ease-out}@keyframes fl{from{transform:rotateY(80deg)}}.swb{display:grid;grid-template-columns:1fr 1fr;gap:8px}.swb .btn{margin:0}
 .thl .w{border-radius:4px;padding:0 1px;cursor:pointer;transition:background .15s}
 @media(hover:hover) and (pointer:fine){.thl .w:hover{background:var(--pri2)}}.thl .w:active{background:var(--pri2)}
 .tl{display:flex;gap:8px;align-items:flex-start}.tl>div{flex:1;min-width:0}
@@ -126,7 +129,7 @@ const M=document.getElementById('m'),$=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const shuf=a=>a.map(v=>[Math.random(),v]).sort((p,q)=>p[0]-q[0]).map(v=>v[1]);
 const rnd=a=>a[Math.random()*a.length|0];
-let tab='h',sub={s:'read',c:'cons',r:'u',q:'quiz',sc:''};
+let tab='h',sub={s:'read',c:'cons',r:'u',q:'quiz',sc:'',cj:'v'};
 // ---------- audio ----------
 let thVoice=null,warned=false;
 function voices(){thVoice=speechSynthesis.getVoices().find(v=>v.lang.replace('_','-').toLowerCase().startsWith(D.lang.tts.slice(0,2)))||null}
@@ -163,13 +166,23 @@ document.addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey)return
  if((e.target.closest&&e.target.closest('textarea,input,select')))return;if($('#sh')&&key!=' ')return;
  const f=K[key]||K[key.toLowerCase()]||(key==' '&&LAST?()=>speak(LAST,LASTG):null)||(key=='q'?()=>location.href='index.html':null);if(f){e.preventDefault();f()}});
 // ---------- settings ----------
-function applyCfg(){const c=st._cfg;document.body.classList.toggle('norom',!c.rom);document.body.classList.toggle('noth',!c.th);const u=$('#cUK');u.hidden=!D.au2;u.textContent=c.uk?'🇬🇧 英':'🇺🇸 米';$('#cSp').textContent=(c.rate<1?'🐢 ':'')+c.rate+'×'}
+function applyCfg(){const c=st._cfg;document.body.classList.toggle('norom',!c.rom);document.body.classList.toggle('noth',!c.th);const u=$('#cUK');u.hidden=!D.au2;u.textContent=c.uk?'🇬🇧 英':'🇺🇸 米';$('#cSp').textContent=c.rate+'×'}
 function cfgSheet(){const c=st._cfg,b=(k,on,off)=>`<button class="opt" onclick="st._cfg.${k}=!st._cfg.${k};save();applyCfg();cfgSheet()"><span class=sp>${c[k]?on:off}</span><b>${c[k]?'ON':'OFF'}</b></button>`;
- sheet(`<b>表示と音声</b>${L.rlabel?b('rom',L.rlabel+'を表示する',L.rlabel+'を隠す（タップで表示）'):''}${b('th','相手のセリフの字幕を表示','字幕を隠す（耳だけで聞く）')} <div class=row style="margin:10px 0"><span class=sp>1日に新しく覚える数</span><select onchange="st._cfg.nw=+this.value;save()">${[2,3,4,5,8,10,15].map(n=>`<option ${n==c.nw?'selected':''}>${n}</option>`).join('')}</select></div>
+ sheet(`<b>表示と音声</b>${L.rlabel?b('rom',L.rlabel+'を表示する',L.rlabel+'を隠す'):''}${b('th','相手のセリフの字幕を表示','字幕を隠す（耳だけで聞く）')} <div class=row style="margin:10px 0"><span class=sp>1日に新しく覚える数</span><select onchange="st._cfg.nw=+this.value;save()">${[2,3,4,5,8,10,15].map(n=>`<option ${n==c.nw?'selected':''}>${n}</option>`).join('')}</select></div>
  <div class=row style="margin:10px 0"><span>音量</span><input type=range min=0 max=1 step=.05 value=${VOL} class=sp oninput="VOL=+this.value;localStorage.setItem('lt_vol',VOL);if(GN)GN.gain.value=VOL;if(clip&&!IOSV)clip.volume=VOL;if(BG.el)BG.el.volume=VOL"></div>
  <b>同期</b>${SY?`<div class=row style="margin:6px 0"><span class="sp mut">${SY.at?'最終 '+new Date(SY.at).toLocaleString():'接続済み'}</span><button class="btn ghost sm" onclick="syncNow(1)">今すぐ</button><button class="btn ghost sm" onclick="localStorage.removeItem('lt_sync');SY=null;cfgSheet()">解除</button></div>`
  :`<div class=row style="margin:6px 0"><input id=tok type=password placeholder="GitHubトークン（gist）" class=sp autocomplete=off><button class="btn sm" onclick="syncSetup($('#tok').value.trim())">接続</button></div>`}<div class=center><button class="btn ghost" onclick="closeSheet()">閉じる</button></div>`)}
-document.addEventListener('click',e=>{const r=e.target.closest('.rom,.thl.hide');if(r&&!r.classList.contains('rev')&&getComputedStyle(r).filter!='none'){r.classList.add('rev');e.stopPropagation()}},true);
+// ---------- flip & swipe card: tap = turn over, drag left = not yet, right = got it (keys: Enter turn, 1 / 2) ----------
+let SWF=null;
+function swCard(front,back,flipped,on,labs=['まだ','覚えた']){SWF={...on,f:flipped};kb('Enter',()=>SWF.f?SWF.r():SWF.flip(),false);if(flipped){kb('1',()=>SWF.l(),false);kb('2',()=>SWF.r(),false)}
+ return `<div class="card center swc ${flipped?'flip':''}" id=swc>${labs[0]?`<span class="lab l">${labs[0]}</span><span class="lab r">${labs[1]}</span>`:''}${flipped?back:front}</div>
+ ${flipped&&labs[0]?`<div class=swb><button class="btn ghost" onclick="SWF.l()">← ${labs[0]}</button><button class="btn ghost" onclick="SWF.r()">${labs[1]} →</button></div>`:''}`}
+function bindSw(){const c=$('#swc');if(!c)return;let x0=null,dx=0;const lab=(k,v)=>{const e=c.querySelector('.lab.'+k);if(e)e.style.opacity=v};
+ c.onpointerdown=e=>{if(e.target.closest('button,.w,.say,summary,a'))return;x0=e.clientX;dx=0;c.classList.add('drag')};
+ c.onpointermove=e=>{if(x0==null)return;dx=e.clientX-x0;if(Math.abs(dx)<8)return;c.style.transform=`translateX(${dx}px) rotate(${dx/25}deg)`;lab('l',Math.min(1,-dx/90));lab('r',Math.min(1,dx/90))};
+ c.onpointerup=c.onpointercancel=e=>{if(x0==null)return;const d=dx;x0=null;c.classList.remove('drag');
+  if(Math.abs(d)>90&&SWF.l){c.style.transform=`translateX(${d>0?700:-700}px) rotate(${d/12}deg)`;setTimeout(()=>d>0?SWF.r():SWF.l(),140)}
+  else{c.style.transform='';lab('l',0);lab('r',0);if(Math.abs(d)<8&&e.type=='pointerup')SWF.flip()}}}
 // ---------- tap-to-lookup ----------
 const W=[];
 const lkey=w=>{const k=w.replace(/^[^\p{L}\p{N}']+|[^\p{L}\p{N}']+$/gu,'');return DICT[k]?k:DICT[k.toLowerCase()]?k.toLowerCase():null};
@@ -181,34 +194,44 @@ function toksSp(raw,hl=[]){const P=raw.split(/(\s+)/);let out='';for(let i=0;i<P
  if(hit){out+=HL(hit[0],wSpan(hit[1],hit[0]),hl);i+=hit[2]}else{out+=HS(P[i],hl);i++}}return out}
 // dotted underline = has a usage note (familiar word, unfamiliar sense)
 const wSpan=(key,shown)=>{W.push(key);return `<span class="w${DICT[key].n?' n':''}" onclick="look(W[${W.length-1}])">${esc(shown)}</span>`};
-function toks(k,raw,hl=[]){if(!k)return toksSp(raw,hl);return k.map(w=>w==' '?' ':DICT[w]?HL(w,wSpan(w,w),hl):HS(w,hl)).join('')}
+const SPACED=!/^(zh|th|ja)$/.test(L.code),DMAX=Math.min(8,Math.max(1,...Object.keys(DICT).map(k=>[...k].length)));
+function toksNs(raw,hl){const a=[...raw];let out='';for(let i=0;i<a.length;){let n=Math.min(DMAX,a.length-i);for(;n>=1;n--){const w=a.slice(i,i+n).join('');if(DICT[w]){out+=HL(w,wSpan(w,w),hl);break}}if(n<1){out+=esc(a[i]);i++}else i+=n}return out}
+function toks(k,raw,hl=[]){if(!k)return SPACED?toksSp(raw,hl):toksNs(raw,hl);return k.map(w=>w==' '?' ':DICT[w]?HL(w,wSpan(w,w),hl):HS(w,hl)).join('')}
 function tl(th,rom,k,o={}){return `<div class=tl><div><div class="thl ${o.hide?'hide':''}" style="font-size:${o.fs||24}px">${toks(k,th,o.hl)}</div>${rom?`<div class=rom>${esc(rom)}</div>`:''}${o.ja?`<div class=mut>${esc(o.ja)}</div>`:''}</div>${say(th,0,o.g||'f')}</div>`}
 function sheet(html){closeSheet();const b=document.createElement('div');b.className='sheetbg';b.id='sh';b.onclick=e=>{if(e.target==b)closeSheet()};b.innerHTML=`<div class=sheet role=dialog><div class=grab></div>${html}</div>`;document.body.appendChild(b)}
 function closeSheet(){const s=$('#sh');if(s)s.remove()}
 function look(w){const d=DICT[w];speak(w);const card=CK[w],k=card?w:'w:'+w,inSrs=!!st[k];
- sheet(`<div class=row><div class="th big sp">${esc(w)}</div>${say(w,1)}</div>${d.h?`<div class=hanja style="font-size:20px">${esc(d.h)}</div>`:''}<div class=rom style="font-size:18px">${esc(R(d))}</div><p class=ja style="font-size:18px;margin:6px 0">${esc(d.j)}</p>${d.n?`<p style="margin:4px 0">💡 ${esc(d.n)}</p>`:''}${card?`<p class=mut>${esc(card.e)}・${esc(card.c)}${UW[w]!=null?`・ユニット${UW[w]+1}`:''}</p>`:''}
+ sheet(`<div class=row><div class="th big sp">${esc(w)}</div>${say(w,1)}</div>${d.h?`<div class=hanja style="font-size:20px">${esc(d.h)}</div>`:''}<div class=rom style="font-size:18px">${esc(R(d))}</div><p class=ja style="font-size:18px;margin:6px 0">${esc(d.j)}</p>${card?xlLine(card):''}${d.n?`<p style="margin:4px 0">${esc(d.n)}</p>`:''}${card?`<p class=mut>${esc(card.e)}・${esc(card.c)}${UW[w]!=null?`・ユニット${UW[w]+1}`:''}</p>`:''}
  ${card?`<div style="margin:6px 0">${wInfo(card)}</div>`:''}<div class=row><button class="btn ${inSrs?'ghost':''}" ${inSrs?'disabled':''} onclick="addW('${esc(w)}')">${inSrs?'✓ 単語帳にあります':'＋ 今日の復習に追加'}</button>${myBtn(k)}<span class=sp></span><button class="btn ghost" onclick="closeSheet()">閉じる</button></div>`)}
 function addW(w){st[CK[w]?w:'w:'+w]={l:0,due:Date.now()};save();toast('今日の復習に追加しました');closeSheet()}
 // ---------- flashcard deck (Anki/Quizlet style): words/sentences the learner marked or missed ----------
 const inMy=k=>st._my[k]!=null;
 function myT(k){if(inMy(k))delete st._my[k];else st._my[k]=0;save();toast(inMy(k)?'暗記カードに入れました（練習 → 暗記カード）':'暗記カードから外しました');if($('#sh'))closeSheet();else render()}
-const myBtn=(k,sm)=>`<button class="btn ghost ${sm?'sm':''}" data-k="${esc(k)}" onclick="myT(this.dataset.k)">${inMy(k)?'📇 カードから外す':'📇 暗記カードに'}</button>`;
+const myBtn=(k,sm)=>`<button class="btn ghost ${sm?'sm':''}" data-k="${esc(k)}" onclick="myT(this.dataset.k)">${inMy(k)?'カードから外す':'暗記カードに'}</button>`;
 // card faces from any study item
 function face(k){const o=itemOf(k);if(!o||o.type=='t'||o.type=='g')return null;const x=o.x;
  return o.type=='i'?{f:x.en[0],r:'',j:x.ja,n:x.note,g:'m'}:o.type=='w'?{f:x.t,r:R(x)||'',j:x.j,h:x.h,o:x}:{f:x.t,r:x.r||'',j:x.j,n:x.n,k:x.k}}
 let fc=null;
 function fcards(){const keys=Object.keys(st._my).filter(face);
- if(!keys.length)return `<div class="card center"><p>暗記カードはまだありません。</p><p class=mut>今日の学習で「× 忘れた／出ない」を押した語・文、または 📇 を押した語・文がここに入ります。○を3回で卒業。</p></div>`;
+ if(!keys.length)return `<div class="card center"><p>暗記カードはまだありません。</p></div>`;
  if(!fc||!fc.q.length&&!fc.fin){fresh();fc={q:shuf(keys),n0:keys.length,flip:false,ok:0,dir:fc?fc.dir:'f'}}
  const dirSeg=`<div class=seg>${[['f',L.name+' → 意味'],['j','意味 → '+L.name]].map(([d,v])=>`<button class="${fc.dir==d?'on':''}" onclick="fc.dir='${d}';fc.flip=false;fresh();render()">${v}</button>`).join('')}</div>`;
- if(!fc.q.length)return dirSeg+`<div class="card center"><p class=ja style="font-size:22px">🎉 全部言えた（${fc.n0}枚）</p><button class="btn wide" onclick="fc=null;render()">もう1周${kb('Enter',()=>{fc=null;render()})}</button></div>`;
- const k=fc.q[0],c=face(k),fr=fc.dir=='f',flip=fc.flip,turn=()=>{fc.flip=true;if(!fr)speak(c.f,c.g);render()};
+ if(!fc.q.length)return dirSeg+`<div class="card center"><p class=ja style="font-size:22px">${fc.n0}枚 完了</p><button class="btn wide" onclick="fc=null;render()">もう1周${kb('Enter',()=>{fc=null;render()})}</button></div>`;
+ const k=fc.q[0],c=face(k),fr=fc.dir=='f',flip=fc.flip;
  if(!flip&&fr&&fc.said!==k){fc.said=k;setTimeout(()=>speak(c.f,c.g),100)}
  const fore=`<div class="${bigCls(c.f)}" style="${[...c.f].length>20?'font-size:22px':''}">${esc(c.f)}</div>${c.h?`<div class=hanja>${esc(c.h)}</div>`:''}${c.r?`<div class=rom>${esc(c.r)}</div>`:''}`,ja=`<p class=ja style="font-size:20px;margin:6px 0">${esc(c.j)}</p>`;
- return dirSeg+`<div class=bar><i style="width:${(fc.n0-fc.q.length)/fc.n0*100}%"></i></div><p class=mut style="margin:0 0 6px">残り ${fc.q.length}枚・卒業まで ○ あと${3-(st._my[k]||0)}回</p>
- <div class="card center fc" ${flip?'':'onclick="fc.flip=true;render()"'}><div class=row><span class=sp></span>${fr||flip?say(c.f,0,c.g):''}</div>${fr?fore+(flip?ja:''):ja+(flip?fore:'')}${flip&&c.n?`<p class=mut>💡 ${esc(c.n)}</p>`:''}${flip&&c.o?`<div style="text-align:left">${wInfo(c.o)}</div>`:''}${flip?'':'<p class=mut>タップでめくる</p>'}</div>
- ${flip?`<div class=grades style="grid-template-columns:1fr 1fr"><button class=g0 onclick="fcA(0)">× まだ${kb('1',()=>fcA(0))}</button><button class=g2 onclick="fcA(1)">○ 覚えた${kb('2',()=>fcA(1))}</button></div>`:`<div class="center act"><button class="btn wide" onclick="fc.flip=true;${fr?'':'speak(face(fc.q[0]).f,face(fc.q[0]).g);'}render()">めくる${kb('Enter',turn)}</button></div>`}
+ return dirSeg+`<p class=mut style="margin:0 0 6px">残り ${fc.q.length}</p>`+swCard((fr?say(c.f,0,c.g):'')+(fr?fore:ja),say(c.f,0,c.g)+fore+ja+(c.n?`<p class=mut>${esc(c.n)}</p>`:'')+(c.o?xlLine(c.o)+`<div style="text-align:left">${wInfo(c.o)}</div>`:''),flip,
+  {flip:()=>{fc.flip=!fc.flip;if(!fr&&fc.flip)speak(c.f,c.g);render()},l:()=>fcA(0),r:()=>fcA(1)})+`
  <details><summary>カード一覧（${keys.length}）</summary>${keys.map(k=>{const c=face(k);return `<div class=row style="border-bottom:1px solid var(--line);padding:4px 0"><span class="sp th">${esc(c.f)}</span><span class=mut>${esc(c.j)}</span><button class="btn ghost sm" data-k="${esc(k)}" onclick="myT(this.dataset.k)">外す</button></div>`}).join('')}</details>`}
+let wt=null;
+const wtKeys=()=>Object.keys(st).filter(k=>(CK[k]||k.startsWith('w:'))&&st[k]&&st[k].lt&&itemOf(k));
+const rNow=k=>{const r=st[k];return r.s?fR((now()-r.lt)/DAY,r.s):0};
+function wtest(){if(!wt||wt.i>=wt.q.length){const ks=wtKeys();if(!ks.length)return `<div class="card center"><p>まだ学習した単語がありません</p></div>`;wt={q:ks.sort((a,b)=>rNow(a)-rNow(b)),i:0,flip:false,ok:0}}
+ const k=wt.q[wt.i],x=itemOf(k).x;if(!wt.flip&&wt.said!==k){wt.said=k;setTimeout(()=>speak(x.t),100)}
+ const word=`<div class="${bigCls(x.t)}">${esc(x.t)}</div>${x.h?`<div class=hanja>${esc(x.h)}</div>`:''}${x.r?`<div class=rom style="font-size:18px">${esc(R(x))}</div>`:''}`;
+ const nx=q=>{grade(k,q);if(q)wt.ok++;wt.i++;wt.flip=false;fresh();render()};
+ return `<p class=mut style="margin:0 0 6px">${wt.i+1} / ${wt.q.length}　○ ${wt.ok}</p>`+swCard(`<div class=row><span class=sp></span>${say(x.t,1)}</div>`+word,`<div class=row><span class=sp></span>${say(x.t,1)}</div>${word}<p class=ja style="font-size:21px;margin:6px 0 0">${esc(x.j)}</p>${xlLine(x)}<div style="text-align:left;margin-top:8px">${wInfo(x)}</div>`,wt.flip,
+  {flip:()=>{wt.flip=!wt.flip;render()},l:()=>nx(0),r:()=>nx(2)},['忘れた','覚えた'])}
 // wrong: back into the pile a few cards later; right: out of this round (3 rounds right = graduated)
 function fcA(ok){const k=fc.q.shift();fc.flip=false;fresh();if(ok){st._my[k]=(st._my[k]||0)+1;if(st._my[k]>=3){delete st._my[k];toast('卒業：暗記カードから外れました')}}else fc.q.splice(Math.min(3,fc.q.length),0,k);
  if(!fc.q.length){fc.fin=1;tdInc('fc')}mark();save();render()}
@@ -243,6 +266,9 @@ const SG=L.code=='th'?'m':'f';
 const RPSAY=L.code=='en';  // en dialogues: no choices, lines keep flowing  // Thai sentence data is the (male) learner's own lines
 const gOf=u=>(U[u].g||[]).filter(g=>GI[g]&&GU[g]==u);
 const gl=()=>st._g||(st._g={});
+for(const g in gl())if(!st['g:'+g]&&GI[g])st['g:'+g]={l:3,s:7,d:5,lt:Date.now(),due:Date.now()+3*864e5};  // grammar learned before reviews existed
+const gM=g=>(st['g:'+g]||{}).s>=7;  // settled = remembered after a gap of several days (FSRS stability >= 7 days)
+const gGate=u=>U.slice(0,u).every((_,i)=>gOf(i).every(g=>!gl()[g]||gM(g)));
 const uDone=i=>U[i].words.every(w=>st[w])&&gOf(i).every(g=>gl()[g]);
 function curU(){if(st._pick!=null&&st._pick<U.length&&!uDone(st._pick))return st._pick;delete st._pick;for(let i=0;i<U.length;i++)if(!uDone(i))return i;return U.length}
 const SU=()=>{const u=curU(),a=S.filter(s=>(s.u||0)<=u);return a.length>=8?a:S};  // sentences built from what was already taught
@@ -256,14 +282,14 @@ function lineItem(k){const [,id,i]=k.split(':'),d=DL.find(z=>z.id==id);if(!d)ret
 function td(){if(!st._td||st._td.d!=day())st._td={d:day(),rev:0,talk:0,ia:0,poem:0,c:0,w:0,gs:0};return st._td}
 const tdInc=k=>{td()[k]=(td()[k]||0)+1;save()};
 function itemOf(k){if(CK[k])return {k,type:'w',x:CK[k]};if(TK[k])return {k,type:'t',x:TK[k]};if(k.startsWith('d:'))return lineItem(k);if(k.startsWith('w:')){const w=k.slice(2),d=DICT[w];return d?{k,type:'w',x:{t:w,r:d.r,j:d.j,h:d.h,e:'',c:'追加した語'}}:null}
- if(SK[k])return {k,type:'s',x:SK[k]};if(IK[k])return {k,type:'i',x:IK[k]};return null}
+ if(k.startsWith('g:')&&GI[k.slice(2)])return {k,type:'g',x:GI[k.slice(2)]};if(SK[k])return {k,type:'s',x:SK[k]};if(IK[k])return {k,type:'i',x:IK[k]};return null}
 function nd(){if(!st._nd||st._nd.d!=day())st._nd={d:day(),n:0,x:0};return st._nd}
 const budget=()=>dueKeys(now(),now()).length>200?0:st._cfg.nw+(nd().x||0)-nd().n;  // backlog >200 (muse 2026-12-04 max_due_before_pause): reviews first
 // English: no word cards in the daily flow (too easy for this learner) — explain/opinion talks + instant composition
 const nUnk=s=>(s.w||[]).filter(w=>!st[w]).length;
 function newWord(){for(let i=0;i<U.length;i++){const w=U[i].words.find(w=>!st[w]);if(w)return {k:w,type:'w',x:CK[w],nu:1,u:i}}return null}
 // grammar opens once its unit's words are known; then practical example sentences with at most 1 unknown word
-function newGram(){for(let i=0;i<U.length&&U[i].words.every(w=>st[w]);i++){const g=gOf(i).find(g=>!gl()[g]);if(g)return {k:'g:'+g,type:'g',x:GI[g],u:i}}
+function newGram(){for(let i=0;i<U.length&&U[i].words.every(w=>st[w]);i++){const g=gOf(i).find(g=>!gl()[g]);if(g)return {k:'g:'+g,type:'g',x:GI[g],u:i,nu:1}}
  const s=S.find(s=>!st['s:'+s.t]&&(s.g||[]).some(g=>gl()[g])&&s.g.every(gOK)&&nUnk(s)<=1);return s?{k:'s:'+s.t,type:'s',x:s,nu:1,say:SAYNEW}:null}
 const inMode=o=>!ses||!ses.mode||(ses.mode=='w'?o.type=='w':o.type!='w'&&o.type!='t');
 function gEx(){if(!ses.lastG||ses.lg>=3)return null;const s=S.find(s=>!st['s:'+s.t]&&(s.g||[]).includes(ses.lastG)&&nUnk(s)<=1);if(!s){ses.lastG=null;return null}ses.lg++;return {k:'s:'+s.t,type:'s',x:s,nu:1,say:SAYNEW}}
@@ -271,12 +297,12 @@ function newItem(){if(budget()<=0)return null;if(ses.mode=='w')return newWord();
  if(TALK.length&&td().talk<2&&!ses.tk){const x=TALK.find(x=>!st['t:'+x.id]);ses.tk=1;if(x)return {k:'t:'+x.id,type:'t',x,nu:1}}
  ses.alt=!ses.alt;if(IA.length&&L.code=='en'&&(ses.alt||!U.length)){const x=IA.find(x=>!st['i:'+x.ja]);if(x){ses.tk=0;return {k:'i:'+x.ja,type:'i',x,nu:1}}}  // en: instant composition alternates with the vocabulary path
  // words first; a sentence/line appears as soon as every word and grammar point in it was taught (never an unknown word + unknown grammar together)
- const WQ=Math.round(st._cfg.nw*2/3);if(td().w<WQ){const w=newWord();if(w)return w}
  const u=curU();if(u>=U.length)return null;const un=U[u];
+ const g0=gOf(u).find(g=>!gl()[g]);if(g0)return gGate(u)?{k:'g:'+g0,type:'g',x:GI[g0],u,nu:1}:null;  // the unit's grammar lesson comes before its words
+ const WQ=Math.round(st._cfg.nw*2/3);if(td().w<WQ){const w=un.words.find(w=>!st[w]);if(w)return {k:w,type:'w',x:CK[w],nu:1,u}}
  const s=USENT.slice(0,u+1).flat().find(s=>!st['s:'+s.t]&&known(s));if(s)return {k:'s:'+s.t,type:'s',x:s,nu:1,u,say:SAYNEW};
  const c=ULINE.slice(0,u+1).flat().find(c=>!st[c.k]&&known(c));if(c)return {...itemOf(c.k),nu:1,u};  // conversation lines: say your line after hearing the partner
  const w=un.words.find(w=>!st[w]);if(w)return {k:w,type:'w',x:CK[w],nu:1,u};
- const g=gOf(u).find(g=>!gl()[g]);if(g)return {k:'g:'+g,type:'g',x:GI[g],u};  // grammar once its unit's words are known, then its example sentences
  const s2=USENT[u].find(s=>!st['s:'+s.t]);if(s2)return {k:'s:'+s2.t,type:'s',x:s2,nu:1,u,say:SAYNEW};
  const c2=ULINE[u].find(c=>!st[c.k]);if(c2)return {...itemOf(c2.k),nu:1,u};
  return null}
@@ -299,10 +325,10 @@ const fmtT=t=>{const d=new Date(t);return d.getHours()+':'+String(d.getMinutes()
 let ses0=0;
 function today(){if(!ses)return home();
  if(!it){it=nextItem();if(!it){if(ses.mode=='g'){const w=newWord();if(w)setTimeout(()=>toast(`次の文法は U${w.u+1} の単語を覚えると開きます（🔤 単語 w）`),50)}ses0=ses.n;ses=null;return home(true)}
-  const x=it.x;if(it.type=='w'&&!prodDir(it))speak(x.t);else if(it.type=='s'&&it.nu&&!it.say)speak(x.t,SG);else if(it.type=='g'&&x.eg&&x.eg[0])speak(x.eg[0].t);else if(it.type=='c')speak(x.ctx.t,'f')}
- const lab={w:it.nu?'新しい単語':'単語の復習',s:it.nu&&!it.say?'新しい例文':'言ってみる',i:it.nu?'瞬間作文（新）':'瞬間作文',g:'文法',c:'会話：返事を言う',t:'説明・意見を話す'}[it.type];
+  const x=it.x;if(it.type=='w'&&!prodDir(it))speak(x.t);else if(it.type=='s'&&it.nu&&!it.say)speak(x.t,SG);else if(it.type=='g'&&it.nu&&x.eg&&x.eg[0])speak(x.eg[0].t);else if(it.type=='c')speak(x.ctx.t,'f')}
+ const lab={w:it.nu?'新しい単語':'単語の復習',s:it.nu&&!it.say?'新しい例文':'言ってみる',i:it.nu?'瞬間作文（新）':'瞬間作文',g:it.nu?'文法':'文法の復習',c:'会話：返事を言う',t:'説明・意見を話す'}[it.type];
  return `<div class=row style="margin-bottom:6px"><button class="btn ghost sm" onclick="endS()">✕ 終わる${kb('Escape',endS)}</button><span class=sp></span>${it.type!='g'&&it.type!='t'?myBtn(it.k,1):''}<span class=mut>${lab}${it.u!=null?`・U${it.u+1}`:''}・残り ${ses.early?'–':left()}</span></div>${ses.early?'':`<div class=bar style="margin-top:0"><i style="width:${ses.n/(ses.n+left())*100}%"></i></div>`}`+
- ({w:it.nu?wNew:wRev,s:it.nu&&!it.say?sNew:sayV,i:sayV,g:gramV,c:lineV,t:talkV})[it.type]()}
+ ({w:it.nu?wNew:wRev,s:it.nu&&!it.say?sNew:sayV,i:sayV,g:it.nu?gramV:gRev,c:lineV,t:talkV})[it.type]()}
 function home(fin){const t=now(),due=dueKeys(t,t+20*MIN).length,u=curU(),un=U[u],left=Math.max(0,budget()),soon=dueKeys(t+1,t+12*36e5).map(k=>st[k].due).sort((a,b)=>a-b);
  const over=!dueKeys(t,t+20*MIN).length&&budget()<=0;
  if(fin||over)return `<div class="card center"><p class=ja style="font-size:22px;margin:4px 0">今日の分は完了</p><p class=mut style="margin:0">${fin&&ses0?`今回 ${ses0}個。`:''}${soon.length?`次の復習は ${fmtT(soon[0])}〜（${soon.length}件）`:'次の復習は明日'}</p>
@@ -310,8 +336,8 @@ function home(fin){const t=now(),due=dueKeys(t,t+20*MIN).length,u=curU(),un=U[u]
  const go1='始める';
  return `<div class="card center"><p class=mut style="margin:0">今日の学習</p>
  <div class=big2><div><span class=mut>復習</span><b>${due}</b></div><div><span class=mut>新しく覚える</span><b>${left}</b></div></div>
- ${un?`<p style="margin:4px 0">次：<b>U${u+1} ${esc(un.title)}</b> <span class=mut>${un.words.filter(w=>st[w]).length}/${un.words.length}語${gOf(u).map(g=>'・'+esc(GI[g].title)).join('')}</span></p>`:'<p>全ユニット完了</p>'}
- <button class="btn wide" onclick="startS()">▶ ${go1}${kb('Enter',()=>startS())}</button><button class="btn ghost wide" onclick="bgStart()">🎧 聞き流し</button>
+ ${un&&gOf(u).some(g=>!gl()[g])&&!gGate(u)?`<p class=mut style="margin:4px 0">次の文法は、いまの文法が定着してから</p>`:''}${un?`<p style="margin:4px 0">次：<b>U${u+1} ${esc(un.title)}</b> <span class=mut>${un.words.filter(w=>st[w]).length}/${un.words.length}語${gOf(u).map(g=>'・'+esc(GI[g].title)).join('')}</span></p>`:'<p>全ユニット完了</p>'}
+ <button class="btn wide" onclick="startS()">▶ ${go1}${kb('Enter',()=>startS())}</button><button class="btn ghost wide" onclick="bgStart()">聞き流し</button>
  ${soon.length?`<p class=mut style="margin:6px 0 0">次の復習 ${fmtT(soon[0])}〜（${soon.length}件）　<button class="btn ghost sm" onclick="startS(1)">前倒しで復習${kb('e',()=>startS(1))}</button></p>`:''}</div>
  ${useV()}`}
 // use-it-today: producing a newly learned line in real life within ~24h strengthens it (retrieval in a new context)
@@ -323,22 +349,21 @@ const prodDir=o=>o.type=='w'&&!o.nu&&L.code!='en'&&((st[o.k]||{}).l||0)>=3&&((st
 const exOf=w=>{const lw=w.toLowerCase(),has=s=>s.k?s.k.includes(w):(' '+s.t.toLowerCase().replace(/[^\w' ]/g,' ')+' ').includes(' '+lw+' ');return S.find(s=>has(s)&&(s.u||0)<=curU())||S.find(has)};
 const bigCls=t=>'th big'+([...t].length>12?' long':'');
 // book-style entry: POS, compound parts, nuance / near-synonyms, related words, example with a note on its pattern
-function wInfo(x,exFb){const ex=x.ex||exFb;return `${x.pos?`<span class=tag>${esc(x.pos)}</span>`:''}${x.cl?`<span class=tag>量詞 ${esc(x.cl)}</span>`:''}${x.xl?`<span class=tag title="ほかの言語の対応語">🌏 ${Object.entries(x.xl).map(([l,w])=>(FL[l]||l)+' '+esc(w)).join('　')}</span>`:''}${x.parts?`<p style="margin:4px 0">${x.parts.map(p=>`<span class=th>${esc(p.t)}</span> <span class=mut>${esc(p.j)}</span>`).join(' ＋ ')} → <b>${esc(x.j)}</b></p>`:''}${x.n?`<p style="margin:4px 0">💡 ${esc(x.n)}</p>`:''}${x.rel?`<p class=mut style="margin:2px 0">${esc(x.rel)}</p>`:''}
- ${ex?`<div style="margin-top:8px;border-top:1px solid var(--line);padding-top:8px">${tl(ex.t,ex.r,ex.k,{fs:19,ja:ex.j,g:SG,hl:[x.t,x.t.replace(/다$/,'')]})}${ex.x?`<p class=mut style="margin:2px 0">📌 ${esc(ex.x)}</p>`:''}</div>`:''}`}
+function wInfo(x,exFb){const ex=x.ex||exFb,cv=CJ&&CJ.verbs.find(v=>v.v==String(x.t).toLowerCase());return `${cv?`<button class="btn ghost sm" style="float:right" onclick="event.stopPropagation();closeSheet();cjv='${esc(cv.v)}';sub.cj='v';tab='x';ses=null;it=null;openP('conj')">活用表</button>`:''}${x.pos?`<span class=tag>${esc(x.pos)}</span>`:''}${x.cl?`<span class=tag>量詞 ${esc(x.cl)}</span>`:''}${x.parts?`<p style="margin:4px 0">${x.parts.map(p=>`<span class=th>${esc(p.t)}</span> <span class=mut>${esc(p.j)}</span>`).join(' ＋ ')} → <b>${esc(x.j)}</b></p>`:''}${x.n?`<p style="margin:4px 0">${esc(x.n)}</p>`:''}${x.rel?`<p class=mut style="margin:2px 0">${esc(x.rel)}</p>`:''}
+ ${ex?`<div style="margin-top:8px;border-top:1px solid var(--line);padding-top:8px">${tl(ex.t,ex.r,ex.k,{fs:19,ja:ex.j,g:SG,hl:[x.t,x.t.replace(/다$/,'')]})}${ex.x?`<p class=mut style="margin:2px 0">${esc(ex.x)}</p>`:''}</div>`:''}`}
 function wNew(){const x=it.x,info=()=>{const inf=wInfo(x,exOf(x.t));return inf.trim()?`<div class=card>${inf}</div>`:''};  // after the headword so its speaker gets key x
  return `<div class=two><div class="card center"><div class=row><span class="mut sp" style="text-align:left">${esc(U[it.u].title)}</span>${say(x.t,1)}</div><div class="${bigCls(x.t)}">${esc(x.t)}</div>${x.h?`<div class=hanja>${esc(x.h)}</div>`:''}${x.r?`<div class=rom style="font-size:18px">${esc(R(x))}</div>`:''}
- <p class=ja style="font-size:21px;margin:6px 0 0">${esc(x.j)}</p>${x.e&&x.e!=x.j?`<p class=mut style="margin:2px 0">${esc(x.e)}</p>`:''}</div>${info()}</div>
+ <p class=ja style="font-size:21px;margin:6px 0 0">${esc(x.j)}</p>${x.e&&x.e!=x.j?`<p class=mut style="margin:2px 0">${esc(x.e)}</p>`:''}${xlLine(x)}</div>${info()}</div>
  <div class="center act"><button class="btn wide" onclick="wLearn()">覚えた → 次へ${kb('Enter',wLearn)}</button></div>`}
 function wLearn(){st[it.k]={l:0,due:now()+MIN};nd().n++;done()}
-function wRev(){const x=it.x,prod=prodDir(it),r=it.rev,show=()=>{it.rev=true;if(prod)speak(x.t);render()};
+function wRev(){const x=it.x,prod=prodDir(it),r=!!it.rev;
  const word=`<div class="${bigCls(x.t)}">${esc(x.t)}</div>${x.h?`<div class=hanja>${esc(x.h)}</div>`:''}${x.r?`<div class=rom style="font-size:18px">${esc(R(x))}</div>`:''}`,mean=`<p class=ja style="font-size:21px;margin:6px 0 0">${esc(x.j)}</p>`;
- return `<div class="card center" ${r?'':'onclick="it.rev=true;render()" style="cursor:pointer"'}><div class=row><span class="mut sp" style="text-align:left">${prod?L.name+'で言うと？':'意味は？'}</span>${prod&&!r?'':say(x.t,1)}</div>
- ${prod?mean+(r?word:''):word+(r?mean+(x.e&&x.e!=x.j?`<p class=mut style="margin:2px 0">${esc(x.e)}</p>`:''):'')}${r?'':`<p class=mut>思い出したらタップ</p>`}</div>
- ${r?`<div class=card>${wInfo(x)}</div>`:''}${r?gradeUI('wGr',['× 忘れた','△ あいまい','○ 覚えた'],it.k):`<div class="center act"><button class="btn wide" onclick="it.rev=true;${prod?'speak(it.x.t);':''}render()">答えを見る${kb('Enter',show)}</button></div>`}`}
+ const back=`<div class=row><span class=sp></span>${say(x.t,1)}</div>${word}${mean}${x.e&&x.e!=x.j?`<p class=mut style="margin:2px 0">${esc(x.e)}</p>`:''}${xlLine(x)}<div style="text-align:left;margin-top:8px">${wInfo(x)}</div>`;
+ return swCard(prod?mean:`<div class=row><span class=sp></span>${say(x.t,1)}</div>`+word,back,r,{flip:()=>{it.rev=!it.rev;if(prod&&it.rev)speak(x.t);render()},l:()=>done(0),r:()=>done(2)},['忘れた','覚えた'])}
 function wGr(q){done(q)}
 function sNew(){const x=it.x,r=it.rev,gs=(x.g||[]).filter(g=>GI[g]);
- return `<div class=card><div class=mut style="margin-bottom:4px">${gs.map(g=>`<span class=tag>${esc(GI[g].title)}</span>`).join('')||'聞いて意味を考える'}</div>${tl(x.t,x.r,x.k,{fs:26,g:SG})}
- ${r?`<p class=ja style="font-size:18px;margin:8px 0 0">${esc(x.j)}</p>${x.n?`<p class=mut style="margin:4px 0 0">💡 ${esc(x.n)}</p>`:''}`:`<p class=mut style="margin:6px 0 0">分からない語はタップ</p>`}</div>
+ return `<div class=card><div class=mut style="margin-bottom:4px">${gs.map(g=>`<span class=tag>${esc(GI[g].title)}</span>`).join('')}</div>${tl(x.t,x.r,x.k,{fs:26,g:SG})}
+ ${r?`<p class=ja style="font-size:18px;margin:8px 0 0">${esc(x.j)}</p>${x.n?`<p class=mut style="margin:4px 0 0">${esc(x.n)}</p>`:''}`:''}</div>
  <div class="center act">${r?`<button class="btn wide" onclick="sLearn()">次へ${kb('Enter',sLearn)}</button>`:`<button class="btn wide" onclick="it.rev=true;render()">意味を見る${kb('Enter',()=>{it.rev=true;render()})}</button>`}</div>`}
 function sLearn(){st[it.k]={l:1,due:now()+10*MIN};nd().n++;done()}
 // instant composition: Japanese -> say it aloud before the bar runs out -> answer + audio -> shadow -> self-grade
@@ -351,11 +376,11 @@ function lineV(){const o=IT(),c=o.x.ctx;return `<div class=card style="padding:1
 const SRC=window.SpeechRecognition||window.webkitSpeechRecognition,SR=!!SRC;
 function talkV(){const o=IT(),x=o.x,r=o.rev;
  let h=`<div class=card><div class=mut><span class=tag>${{explain:'説明',process:'手順',opinion:'意見'}[x.type]||''}</span>${esc(x.title)}</div><p class=ja style="margin:6px 0;white-space:pre-line">${esc(x.ja)}</p><div>${x.points.map((p,i)=>`<span class=tag>${(o.cov?o.cov.hit[i]?'✓':'✗':i+1)} ${esc(p)}</span>`).join(' ')}</div></div>`;
- if(!r)return h+`<div class=card style="padding:10px 14px"><div class=mut>${SR?(o.on?'🔴 話してください（終わったら Enter）':'英語で30〜60秒話す。マイクの文字起こしで伝わった割合を出す'):'英語で30〜60秒、声に出して話す'}</div><div id=tr style="min-height:40px">${esc(o.said||'')}</div></div>
+ if(!r)return h+`<div class=card style="padding:10px 14px"><div class=mut>${o.on?'🔴 録音中':'30〜60秒話す'}</div><div id=tr style="min-height:40px">${esc(o.said||'')}</div></div>
  <div class="center act">${SR?`<button class="btn wide" onclick="talkMic()">${o.on?'⏹ 話し終わった':'🎙 話す'}${kb('Enter',talkMic)}</button><button class="btn ghost sm" onclick="talkEnd()">マイクなしで答えを見る${kb('n',talkEnd)}</button>`:`<button class="btn wide" onclick="talkEnd()">話した → お手本${kb('Enter',talkEnd)}</button>`}</div>`;
  const sug=o.cov?(o.cov.p>=.9?2:o.cov.p>=.6?1:0):null;
  return h+`${o.cov?`<div class=card style="padding:10px 14px"><b>伝わったポイント ${Math.round(o.cov.p*100)}%</b><p class=mut style="margin:4px 0 0">${esc(o.said)}</p></div>`:''}
- <div class=card><b>お手本</b>${tl(x.model,'',null,{fs:17,g:'m'})}<div class=mut style="margin-top:6px">使える表現</div>${x.phrases.map(p=>tl(p,'',null,{fs:16,g:'m'})).join('')}${x.tip?`<p class=mut>💡 ${esc(x.tip)}</p>`:''}</div>
+ <div class=card><b>お手本</b>${tl(x.model,'',null,{fs:17,g:'m'})}<div class=mut style="margin-top:6px">使える表現</div>${x.phrases.map(p=>tl(p,'',null,{fs:16,g:'m'})).join('')}${x.tip?`<p class=mut>${esc(x.tip)}</p>`:''}</div>
  <div class=row style="justify-content:center;gap:6px"><button class="btn ghost sm" onclick="talkAgain()">もう一度話す${kb('a',talkAgain)}</button></div>
  ${gradeUI('talkGr',['× 伝わらない','△ 7割','○ 9割以上'],o.k)}${sug!=null?`<p class="mut center">Enter＝${['×','△','○'][sug]}（自動判定）</p>${kb('Enter',()=>talkGr(sug),false)}`:''}`}
 function talkMic(){const o=IT();if(o.on){o.rec.stop();return}const r=new SRC();r.lang=st._cfg.uk?'en-GB':'en-US';r.continuous=true;r.interimResults=true;let fin='';o.said='';o.on=true;o.rec=r;
@@ -365,10 +390,10 @@ function talkEnd(){const o=IT(),x=o.x;if(o.on){o.on=false;o.rec.stop()}o.rev=tru
 function talkAgain(){const o=IT();o.rev=false;o.said='';o.cov=null;fresh();render()}
 function talkGr(q){const o=IT();if(tab=='h'){tdInc('talk');if(o.nu)nd().n++;return done(q)}grade(o.k,q);fi=null;fresh();render()}
 function sayV(){const o=IT(),x=o.x,{ja,ans,g,isI}=sayParts(o),sec=Math.min(12,3+Math.round([...ans].length/(L.code=='en'?10:4))),r=o.rev,gs=(x.g||[]).filter(g=>GI[g]);
- let h=`<div class=card><div class=mut>${isI?`<span class=tag>${esc(x.tag||'')}${x.reg=='dm'?'・DM':''}</span>`:gs.map(g=>`<span class=tag>${esc(GI[g].title)}</span>`).join('')}${r?'':L.name+'で言う'}</div><p class=ja style="font-size:21px;margin:6px 0 0">${esc(ja)}</p>${r?'':`<div class=timer><i style="animation-duration:${sec}s"></i></div>`}</div>`;
- if(!r)return h+`<div class="center act"><button class="btn wide" onclick="sayRev()">答え${kb('Enter',sayRev)}</button></div><p class="mut center" style="margin:4px 0">声に出してから。出てこなくてもOK</p>`;
- h+=`<div class=card>${isI?x.en.map((e,i)=>`<div style="margin:2px 0">${tl(e,(x.r||[])[i]||'',null,{fs:i?17:21,g})}</div>`).join('')+(x.note?`<p class=mut style="margin:6px 0 0">💡 ${esc(x.note)}</p>`:'')+(x.bad?`<p class=mut style="margin:4px 0 0">✗ 直訳しがち：<s>${esc(x.bad)}</s></p>`:'')+(x.resp?`<div style="margin:8px 0 0"><span class=mut>↩ 相手の返事</span>${tl(x.resp,x.rr||'',null,{fs:17})}</div>`:'')+(x.ml?`<p class=mut style="margin:8px 0 0;line-height:1.7">🌏 ほかの言語では<br>${Object.entries(x.ml).map(([l,t])=>`${FL[l]||l} ${esc(t)}`).join('<br>')}</p>`:''):tl(x.t,x.r,x.k,{fs:24,g})+(x.n?`<p class=mut style="margin:6px 0 0">💡 ${esc(x.n)}</p>`:'')}</div>
- <div class=row style="justify-content:center;gap:6px"><button class="btn ghost sm" onclick="shadow(sayParts(IT()).ans,sayParts(IT()).g)">🔁 3回流す（重ねて言う）${kb('s',()=>shadow(ans,g))}</button><button class="btn ghost sm" onclick="recT()">${rec?'⏹ 停止':'🎙 録音'}${kb('r',recT)}</button>${recURL?`<button class="btn ghost sm" onclick="new Audio(recURL).play()">▶ 自分${kb('p',()=>new Audio(recURL).play())}</button>`:''}</div>`;
+ let h=`<div class=card><div class=mut>${isI?`<span class=tag>${esc(x.tag||'')}${x.reg=='dm'?'・DM':''}</span>`:gs.map(g=>`<span class=tag>${esc(GI[g].title)}</span>`).join('')}</div><p class=ja style="font-size:21px;margin:6px 0 0">${esc(ja)}</p>${r?'':`<div class=timer><i style="animation-duration:${sec}s"></i></div>`}</div>`;
+ if(!r)return h+`<div class="center act"><button class="btn wide" onclick="sayRev()">答え${kb('Enter',sayRev)}</button></div>`;
+ h+=`<div class=card>${isI?x.en.map((e,i)=>`<div style="margin:2px 0">${tl(e,(x.r||[])[i]||'',null,{fs:i?17:21,g})}</div>`).join('')+(x.note?`<p class=mut style="margin:6px 0 0">${esc(x.note)}</p>`:'')+(x.bad?`<p class=mut style="margin:4px 0 0">✗ 直訳しがち：<s>${esc(x.bad)}</s></p>`:'')+(x.resp?`<div style="margin:8px 0 0"><span class=mut>相手の返事</span>${tl(x.resp,x.rr||'',null,{fs:17})}</div>`:'')+(x.ml&&Object.keys(x.ml).some(l=>l!='en')?`<details class=mut style="margin:6px 0 0"><summary style="font-weight:400">他の言語</summary>${Object.entries(x.ml).filter(([l])=>l!='en').map(([l,t])=>`${FL[l]||l} ${esc(t)}`).join('<br>')}</details>`:''):tl(x.t,x.r,x.k,{fs:24,g})+(x.n?`<p class=mut style="margin:6px 0 0">${esc(x.n)}</p>`:'')}</div>
+ <div class=row style="justify-content:center;gap:6px"><button class="btn ghost sm" onclick="shadow(sayParts(IT()).ans,sayParts(IT()).g)">3回流す${kb('s',()=>shadow(ans,g))}</button><button class="btn ghost sm" onclick="recT()">${rec?'⏹ 停止':'🎙 録音'}${kb('r',recT)}</button>${recURL?`<button class="btn ghost sm" onclick="new Audio(recURL).play()">▶ 自分${kb('p',()=>new Audio(recURL).play())}</button>`:''}</div>`;
  return h+gradeUI('sayGr',['× 出ない','△ 時間かかった','○ すぐ言えた'],o.k)}
 function sayRev(){const o=IT(),{ans,g}=sayParts(o);o.rev=true;speak(ans,g);render()}
 function sayGr(q){recURL=null;const o=IT();if(o.type=='i')tdInc('ia');if(o.nu&&tab=='h')nd().n++;if(tab=='h')return done(q);grade(o.k,q);fi=null;fresh();render()}
@@ -380,7 +405,12 @@ function gView(g){return `<div class=two><div class=card><div class=mut>文法 $
  <div class=card><div class=mut>例文</div>${(g.eg||[]).map(e=>`<div style="margin:8px 0">${tl(e.t,e.r,e.k,{fs:20,ja:e.j,hl:gHL(g)})}</div>`).join('')}</div></div>`}
 function gramV(){return gView(it.x)+`
  <div class="center act"><button class="btn wide" onclick="gDone()">わかった → 次へ${kb('Enter',gDone)}</button></div>`}
-function gDone(){gl()[it.x.id]=day();if(ses){ses.lastG=it.x.id;ses.lg=0}save();done()}
+function gDone(){gl()[it.x.id]=day();st['g:'+it.x.id]={l:1,due:now()+10*MIN};if(ses){ses.lastG=it.x.id;ses.lg=0}save();done()}
+// grammar review: Japanese of one example -> say it in the pattern -> turn over -> swipe
+function gRev(){const g=it.x,egs=g.eg||[],e=egs[((st[it.k]||{}).n||0)%Math.max(1,egs.length)],r=!!it.rev;
+ const front=`<div class=mut>${esc(g.title)}</div>${e?`<p class=ja style="font-size:21px;margin:8px 0">${esc(e.j)}</p>`:gFig(g)}`;
+ const back=`<div class=mut>${esc(g.title)}</div>${gFig(g)}${e?`<div style="text-align:left;margin-top:8px">${tl(e.t,e.r,e.k,{fs:21,ja:e.j,hl:gHL(g)})}</div>`:''}${g.jp?`<p class=mut>${esc(g.jp)}</p>`:''}`;
+ return swCard(front,back,r,{flip:()=>{it.rev=!it.rev;if(it.rev&&e)speak(e.t);render()},l:()=>done(0),r:()=>done(2)},['忘れた','覚えた'])}
 // ---------- roadmap ----------
 function road(){const items=[['u','ユニット'],...(G.length?[['g','文法の一覧']]:[])];if(!items.some(x=>x[0]==sub.r))sub.r='u';
  if(sub.r=='g')return seg('r',items)+G.map(g=>`<details class=card style="padding:8px 14px"><summary>${gl()[g.id]?'✓ ':''}${esc(g.title)} <span class=mut>${esc(g.lv||'')}${GU[g.id]!=null?'・U'+(GU[g.id]+1):''}</span></summary>${gView(g)}</details>`).join('');
@@ -393,14 +423,15 @@ function uSheet(i){const u=U[i];sheet(`<b>U${i+1} ${esc(u.title)}</b>${gOf(i).ma
 let pr=null;
 // practice: few entries; small drills live together under クイズ / 文字
 const QZ=()=>[['quiz','4択'],...(D.fix?[['fix','自然なのは？']]:[]),...(L.code=='en'?[['build','並べ替え']]:[]),...(L.code=='th'?[['num','数字']]:[])];
-const PR=[...(D.memes?[['memes','😂','ミーム・ネタ','現地のミーム・言い回し・名セリフ']]:[]),...(D.quotes?[['quotes','🎬','名セリフ','映画・ドラマの有名なセリフと使い方']]:[]),['cards','📇','暗記カード','分からない語・文をめくって覚える（Anki/Quizlet式）'],...(TALK.length?[['talk','🎤','説明・意見を話す','手順・考えを30〜60秒で。伝わった割合を自動チェック']]:[]),...(IA.length?[['ia','💬',L.code=='en'?'瞬間英作文':'瞬間作文',`日本語 → ${L.name}ですぐ言う（カフェ・ホテル・日常）`]]:[]),...(D.poems?[['poem','📜','漢詩','有名な短い詩・意味・作者']]:[]),
- ['conv','🗣','会話',RPSAY?'セリフが次々に流れる。好きなところでやめてOK':'場面を選ぶだけで始まる'],...(L.code!='en'?[['sent','📖','例文','読む・言う・並べ替え（習った範囲から）']]:[]),['qz','✅','クイズ',QZ().map(x=>x[1]).join('・')],
- ...(L.code=='th'?[['char','ก','文字・発音','子音・母音・声調・読む・書く']]:[])];
+const PR=[...(D.memes?[['memes','','ミーム・ネタ']]:[]),...(D.quotes?[['quotes','','名セリフ']]:[]),['wt','','単語テスト'],['cards','','暗記カード'],...(D.conj?[['conj','','活用']]:[]),...(TALK.length?[['talk','','説明・意見を話す']]:[]),...(IA.length?[['ia','',L.code=='en'?'瞬間英作文':'瞬間作文']]:[]),...(D.poems?[['poem','','漢詩']]:[]),
+ ['conv','','会話'],...(L.code!='en'?[['sent','','例文']]:[]),['qz','','クイズ'],
+ ...(L.code=='th'?[['char','','文字・発音']]:[])];
 function qzTab(){if(!QZ().some(x=>x[0]==sub.q))sub.q='quiz';return (QZ().length>1?seg('q',QZ()):'')+({quiz,fix:fixQ,build,num})[sub.q]()}
-const FL={en:'🇺🇸',zh:'🇨🇳',ko:'🇰🇷',th:'🇹🇭',es:'🇪🇸'};
-const PG=[['🗣','話す',['ia','conv','talk']],['📖','読む',['sent','quotes','memes','poem']],['📇','暗記カード',['cards']],['✅','クイズ',['qz']],['ก','文字・発音',['char']]].map(([i,t,m])=>[i,t,m.filter(k=>PR.some(p=>p[0]==k))]).filter(g=>g[2].length),pT=k=>PR.find(p=>p[0]==k);
-function prac(){if(!pr)return `<div class=plist>${PG.map(([i,t,m],n)=>`<button onclick="openP('${m[0]}')"><i>${i}</i><span class=sp><b>${t}</b></span>${n<9?kb(String(n+1),()=>openP(m[0])):''}</button>`).join('')}</div>`;
- const p=pT(pr),g=PG.find(x=>x[2].includes(pr));return `<div class=row style="margin-bottom:8px"><button class="btn ghost sm" onclick="pr=null;fresh();render()">← 練習${kb('Escape',()=>{pr=null;fresh();render()})}</button><b class=sp>${g[2].length>1?`<span class=seg style="display:inline-flex">${g[2].map(k=>`<button class="${k==pr?'on':''}" onclick="openP('${k}')">${pT(k)[1]} ${pT(k)[2]}</button>`).join('')}</span>`:p[2]}</b></div>`+({memes:memesV,quotes:quotesV,cards:fcards,ia:iaFree,talk:talkFree,poem,conv,sent,qz:qzTab,char:cTab})[pr]()}
+const FL={en:'英',zh:'中',ko:'韓',th:'タイ',es:'西'};
+const xlLine=x=>{const e=Object.entries(x.xl||{}).filter(([l])=>l!='en'&&l!=L.code);return e.length?`<p class=mut style="margin:4px 0 0">${e.map(([l,w])=>FL[l]+' '+esc(w)).join('　')}</p>`:''};
+const PG=[['','単語',['wt','cards']],['','話す',['ia','conv','talk']],['','読む',['sent','quotes','memes','poem']],['','活用',['conj']],['','クイズ',['qz']],['','文字・発音',['char']]].map(([i,t,m])=>[i,t,m.filter(k=>PR.some(p=>p[0]==k))]).filter(g=>g[2].length),pT=k=>PR.find(p=>p[0]==k);
+function prac(){if(!pr)return `<div class=plist>${PG.map(([i,t,m],n)=>`<button onclick="openP('${m[0]}')"><span class=sp><b>${t}</b></span>${n<9?kb(String(n+1),()=>openP(m[0])):''}</button>`).join('')}</div>`;
+ const p=pT(pr),g=PG.find(x=>x[2].includes(pr));return `<div class=row style="margin-bottom:8px"><button class="btn ghost sm" onclick="pr=null;fresh();render()">← 練習${kb('Escape',()=>{pr=null;fresh();render()})}</button><b class=sp>${g[2].length>1?`<span class=seg style="display:inline-flex">${g[2].map(k=>`<button class="${k==pr?'on':''}" onclick="openP('${k}')">${pT(k)[2]}</button>`).join('')}</span>`:p[2]}</b></div>`+({memes:memesV,quotes:quotesV,cards:fcards,wt:wtest,conj:conjV,ia:iaFree,talk:talkFree,poem,conv,sent,qz:qzTab,char:cTab})[pr]()}
 function talkFree(){if(!fi||fi.type!='t'){const x=TALK.find(x=>!st['t:'+x.id])||rnd(TALK);fi={k:'t:'+x.id,type:'t',x}}return talkV()}
 let pm=null,pmShown=null;
 function poem(){const P=D.poems;if(pm==null)pm=st._pm||0;const x=P[pm%P.length],all=()=>seqPlay(x.lines.map(l=>l.t));
@@ -413,17 +444,33 @@ function poem(){const P=D.poems;if(pm==null)pm=st._pm||0;const x=P[pm%P.length],
  <table>${(x.words||[]).map(w=>`<tr><td class=th style="font-size:20px">${esc(w.t)}</td><td class=rom>${esc(w.r)}</td><td>${esc(w.j)}</td></tr>`).join('')}</table></div>
  <div class="center act"><button class="btn ghost" onclick="pm=(pm-1+D.poems.length)%D.poems.length;st._pm=pm;save();render()">← 前の詩${kb('ArrowLeft',()=>{pm=(pm-1+P.length)%P.length;st._pm=pm;save();render()})}</button><button class=btn onclick="pm=(pm+1)%D.poems.length;st._pm=pm;save();render()">次の詩 →${kb('Enter',nx)}</button></div>`}
 const MC={meme:'ミーム',phrase:'言い回し',quote:'名セリフ',ja_meme:'日本ネタ',inmu:'淫夢',biohazard:'バイオ4'},MCS=Object.keys(MC).filter(c=>(D.memes||[]).some(x=>x.cat==c));
-function memesV(){if(!MCS.includes(sub.mc))sub.mc=MCS[0];return seg('mc',MCS.map(c=>[c,MC[c]]))+D.memes.filter(x=>x.cat==sub.mc).map(x=>{const e=(x.ex||[])[0];return `<div class=card>${tl(x.t,x.r||'',null,{fs:22,ja:x.j})}${x.ja&&x.ja!=x.j?`<p class=mut style="margin:2px 0">元：${esc(x.ja)}</p>`:''}${x.lit?`<p class=mut style="margin:2px 0">直訳：${esc(x.lit)}</p>`:''}${x.warn?`<p style="margin:4px 0;color:var(--high)">⚠ ${esc(x.warn)}</p>`:''}<details><summary>解説・例文${x.conf=='med'?'（訳は自作）':''}</summary>${x.n?`<p style="margin:4px 0">💡 ${esc(x.n)}</p>`:''}${x.rel?`<p class=mut style="margin:2px 0">${esc(x.rel)}</p>`:''}${e?tl(e.t,e.r||'',null,{fs:17,ja:e.j}):''}</details></div>`}).join('')}
-function quotesV(){return D.quotes.map(q=>`<div class=card>${tl(q.t,q.r,null,{fs:22,ja:q.j})}<p class=mut style="margin:4px 0 0">🎬 ${esc(q.src)}</p>${q.note?`<p style="margin:2px 0 0">💡 ${esc(q.note)}</p>`:''}</div>`).join('')}
-function openP(k){const A={num:['qz','q'],fix:['qz','q'],quiz:['qz','q']}[k];if(A){pr=A[0];sub[A[1]]=k}else pr=k;fc=null;fresh();render()}
+const same=(a,b)=>{const n=t=>String(t||'').replace(/[\s、。・「」（）()！？!?…]/g,'');return !a||!b||n(a)==n(b)||n(a).includes(n(b))||n(b).includes(n(a))};
+let mm={};
+function memesV(){if(!MCS.includes(sub.mc))sub.mc=MCS[0];const P=D.memes.filter(x=>x.cat==sub.mc),i=(mm[sub.mc]||0)%P.length,x=P[i],e=(x.ex||[])[0],f=!!mm.f;
+ const nx=d=>{mm[sub.mc]=(i+d+P.length)%P.length;mm.f=false;fresh();render()};
+ const front=`<div class=row><span class=sp></span>${say(x.t,1)}</div><div class="${bigCls(x.t)}" style="font-size:30px">${esc(x.t)}</div>${x.r?`<div class=rom>${esc(x.r)}</div>`:''}`;
+ const back=front+`<p class=ja style="font-size:19px;margin:6px 0">${esc(x.j)}</p>${x.ja&&!same(x.ja,x.j)?`<p class=mut style="margin:2px 0">元：${esc(x.ja)}</p>`:''}${x.lit&&!same(x.lit,x.j)?`<p class=mut style="margin:2px 0">直訳：${esc(x.lit)}</p>`:''}${/下品|侮辱|差別|性的|卑猥|攻撃/.test(x.warn||'')?'<span class=tag>注意</span>':''}
+ <div style="text-align:left">${x.n?`<p style="margin:6px 0">${esc(x.n)}</p>`:''}${e?tl(e.t,e.r||'',null,{fs:17,ja:e.j}):''}</div>`;
+ return seg('mc',MCS.map(c=>[c,MC[c]]))+`<p class=mut style="margin:0 0 6px">${i+1} / ${P.length}</p>`+swCard(front,back,f,{flip:()=>{mm.f=!mm.f;render()},l:()=>nx(-1),r:()=>nx(1)},['前','次'])}
+function quotesV(){return D.quotes.map(q=>`<div class=card>${tl(q.t,q.r,null,{fs:22,ja:q.j})}<p class=mut style="margin:4px 0 0">${esc(q.src)}${q.note?'・'+esc(q.note):''}</p></div>`).join('')}
+const CJ=D.conj;let cjv=null;
+const cjCell=(v,t,i)=>{const f=v.t[t][i];return (v.irr[t]||[]).includes(i)?`<b style="color:var(--high)">${esc(f)}</b>`:esc(f)};
+function conjV(){if(!CJ)return '';const vs=CJ.verbs,irr=vs.filter(v=>Object.keys(v.irr).length);
+ if(sub.cj=='t'){const t=sub.ct&&CJ.tenses.includes(sub.ct)?sub.ct:CJ.tenses[0],ps=t=='命令'?CJ.imp:t.endsWith('分詞')?['']:CJ.pr,rows=irr.filter(v=>v.irr[t]);
+  return seg('cj',[['v','動詞'],['t','時制']])+`<select onchange="sub.ct=this.value;render()" style="margin-bottom:8px">${CJ.tenses.map(x=>`<option ${x==t?'selected':''}>${x}</option>`).join('')}</select>
+  <div class=card style="padding:6px 10px;overflow-x:auto"><table><tr><th></th>${ps.map(p=>`<th class=mut>${p}</th>`).join('')}</tr>${rows.map(v=>`<tr><td><b>${esc(v.v)}</b></td>${ps.map((_,i)=>`<td>${cjCell(v,t,i)}</td>`).join('')}</tr>`).join('')}</table></div>`}
+ const v=vs.find(x=>x.v==cjv)||irr[0];
+ return seg('cj',[['v','動詞'],['t','時制']])+`<select onchange="cjv=this.value;render()" style="margin-bottom:8px">${[['不規則',irr],['規則',vs.filter(v=>!Object.keys(v.irr).length)]].map(([n,a])=>`<optgroup label=${n}>${a.map(x=>`<option value="${esc(x.v)}" ${x==v?'selected':''}>${esc(x.v)}　${esc(x.j)}</option>`).join('')}</optgroup>`).join('')}</select>
+ <div class=card style="padding:6px 10px"><div class=row><b class=sp style="font-size:20px">${esc(v.v)}</b><span class=mut>${esc(v.j)}</span>${say(v.v)}</div>
+ ${CJ.tenses.map(t=>{const ps=t=='命令'?CJ.imp:t.endsWith('分詞')?['']:CJ.pr;return `<div style="margin-top:8px"><b style="font-size:14px">${t}</b><table>${ps.map((p,i)=>`<tr><td class=mut style="width:84px">${p}</td><td>${cjCell(v,t,i)}</td></tr>`).join('')}</table></div>`}).join('')}</div>`}
+function openP(k){const A={num:['qz','q'],fix:['qz','q'],quiz:['qz','q']}[k];if(A){pr=A[0];sub[A[1]]=k}else pr=k;fc=null;wt=null;fresh();render()}
 const SC=['カフェ','ホテル','基本','会話の型'].filter(t=>IA.some(x=>x.tag==t));
 function iaFree(){const P=sub.sc?IA.filter(x=>x.tag==sub.sc):IA;if(!fi||fi.type!='i'||!P.includes(fi.x)){const seen=P.filter(x=>st['i:'+x.ja]),x=rnd(seen.length>=10?seen:P);fi={k:'i:'+x.ja,type:'i',x}}
  return (SC.length?seg('sc',[['','全部'],...SC.map(t=>[t,t])]):'')+sayV()}
 let qz=null;
 function quiz(){if(!qz){const p0=C.filter(c=>st[c.t]),p=p0.length>=8?p0:C.filter(c=>(UW[c.t]||0)<=curU()+1),x=rnd(p),dir=Math.random()<.5,wr=shuf(C.filter(y=>y.t!=x.t&&y.j!=x.j)).slice(0,3);fresh();qz={x,dir,o:shuf([x,...wr]),a:null};if(dir)speak(x.t)}
  const {x,dir,o,a}=qz,q=st._q||{n:0,c:0};
- return `<p class=mut style="margin:0 0 6px">正答率 ${q.n?Math.round(q.c/q.n*100):0}%（${q.c}/${q.n}）</p>
- <div class="card center"><p class=mut style="margin:0">${dir?'意味は？':L.name+'では？'}</p>${dir?`<div class=row style="justify-content:center"><span class="${bigCls(x.t)}">${esc(x.t)}</span>${say(x.t)}</div>${x.h?`<div class=hanja>${esc(x.h)}</div>`:''}<div class=rom>${esc(R(x))}</div>`:`<p class=ja style="font-size:22px;margin:4px 0">${esc(x.j)}</p>`}</div>`+
+ return `<div class="card center">${dir?`<div class=row style="justify-content:center"><span class="${bigCls(x.t)}">${esc(x.t)}</span>${say(x.t)}</div>${x.h?`<div class=hanja>${esc(x.h)}</div>`:''}<div class=rom>${esc(R(x))}</div>`:`<p class=ja style="font-size:22px;margin:4px 0">${esc(x.j)}</p>`}</div>`+
  o.map((y,i)=>`<button class="opt ${a!=null?(y==x?'ok':i==a?'ng':''):''}" ${a!=null?'disabled':''} onclick="qa(${i})">${dir?`<span><b>${esc(y.j)}</b></span>`:`<span class=sp><span class=th style="font-size:23px">${esc(y.t)}</span>${y.r?`<br><span class=rom>${esc(R(y))}</span>`:''}</span>${sayS(y.t)}`}${a==null?kb(String(i+1),()=>qa(i)):''}</button>`).join('')+
  (a!=null?`<div class="center act"><button class=btn onclick="qz=null;render()">次へ →${kb('Enter',()=>{qz=null;render()})}</button></div>`:'')}
 // correct answers move on by themselves after a short pause; wrong ones wait so the learner can compare
@@ -442,20 +489,20 @@ let rp=null;
 // English: no choices — the learner produces the line, then compares (the goal is recall speed, not recognition)
 
 function fem(x){return x.f?{...x,...x.f}:x}
-const ICON={'屋台':'🍜','コンビニ':'🏪','カフェ':'🧋','レストラン':'🍽️','タクシー':'🚕','ソンテウ':'🛻','市場で買い物':'🛍️','友達を誘う':'🙌','友達と雑談':'💬','授業で先生に質問':'🙋','欠席の連絡（LINE）':'📱','道をたずねる':'🧭','薬局':'💊'};
+const ICON={};
 function line(i){const x=rp.d.turns[i];return x.s==rp.role||!L.fem?x:fem(x)}
 function rpStart(id,role){fresh();rp={d:DL.find(z=>z.id==id),role,i:0,pick:null,opts:null,ok:0,n:0,t0:now()};recURL=null;render();rpAuto()}
 function rpAuto(){if(rp&&rp.i<rp.d.turns.length&&rp.d.turns[rp.i].s!=rp.role)speak(line(rp.i).th,'f')}
 function rpOpts(){const x=line(rp.i),ok=[x,...(x.alt||[])],others=shuf(DL.filter(z=>z.id!=rp.d.id&&z.register==rp.d.register).flatMap(z=>z.turns)).filter(t=>!ok.some(o=>o.th==t.th)).slice(0,2);return {ok,o:shuf([x,...others])}}
 function conv(){if(!rp&&RPSAY){const d=DL[(st._cv||0)%DL.length];fresh();rp={d,role:meRole(d),i:0,pick:null,opts:null,ok:0,n:0,t0:now()};setTimeout(rpAuto,100)}
  if(!rp){const done=id=>Object.keys(st).filter(k=>k.startsWith('d:'+id+':')).length;
- return `<p class=mut>${RPSAY?'相手のセリフを聞く → 自分のセリフ（日本語）を見て英語ですぐ言う → お手本と比べる。':'役を選ぶ → 相手のセリフを聞く → 自分のセリフを選んで声に出す。'}単語はタップで意味。</p><div class=scn>`+
- DL.map((d,n)=>`<button class=card style="text-align:left;border:0;cursor:pointer" onclick="rpStart('${d.id}',meRole(DL[${n}]))"><h4>${d.icon||ICON[d.scene]||'💬'} ${esc(d.scene)}${n<9?kb(String(n+1),()=>rpStart(d.id,meRole(d))):''}</h4><div class=mut>${d.register=='casual'?'くだけた':'丁寧'}・${d.turns.length}往復${done(d.id)?'・練習済み':''}</div></button>`).join('')+'</div>'}
+ return `<div class=scn>`+
+ DL.map((d,n)=>`<button class=card style="text-align:left;border:0;cursor:pointer" onclick="rpStart('${d.id}',meRole(DL[${n}]))"><h4>${esc(d.scene)}${n<9?kb(String(n+1),()=>rpStart(d.id,meRole(d))):''}</h4><div class=mut>${d.register=='casual'?'くだけた':'丁寧'}・${d.turns.length}往復${done(d.id)?'・練習済み':''}</div></button>`).join('')+'</div>'}
  const d=rp.d,me=d.roles[rp.role=='A'?0:1],you=d.roles[rp.role=='A'?1:0];
- let h=`<div class=row style="margin-bottom:8px">${RPSAY?'':`<button class="btn ghost sm" onclick="rp=null;fresh();render()">← 場面${kb('Backspace',()=>{rp=null;fresh();render()})}</button>`}<b class=sp>${d.icon||ICON[d.scene]||''} ${esc(d.scene)}</b><span class=mut>あなた＝${esc(me)}</span></div><div class=bar><i style="width:${rp.i/d.turns.length*100}%"></i></div><div class=chat>`;
+ let h=`<div class=row style="margin-bottom:8px">${RPSAY?'':`<button class="btn ghost sm" onclick="rp=null;fresh();render()">← 場面${kb('Backspace',()=>{rp=null;fresh();render()})}</button>`}<b class=sp>${esc(d.scene)}</b><span class=mut>あなた＝${esc(me)}</span></div><div class=bar><i style="width:${rp.i/d.turns.length*100}%"></i></div><div class=chat>`;
  for(let j=0;j<rp.i;j++){const x=line(j),mine=d.turns[j].s==rp.role;h+=`<div class="bub ${mine?'me':''}"><div class=who>${esc(mine?me:you)}</div>${tl(x.th,x.rom,x.k,{ja:x.ja,hide:!mine,g:mine?'m':'f',fs:RPSAY?18:22})}</div>`}
  if(rp.i>=d.turns.length&&RPSAY){const nx=()=>{st._cv=(st._cv||0)+1;save();rp=null;render()};return h+`</div><div class="card center" style="margin-top:14px"><p class=mut>この会話はおわり</p><button class="btn wide" onclick="st._cv=(st._cv||0)+1;save();rp=null;render()">次の会話へ →${kb('Enter',nx)}</button></div>`}
- if(rp.i>=d.turns.length){h+=`</div><div class="card center" style="margin-top:14px"><p class=ja style="font-size:20px">おわり！${RPSAY?'':` 選択の正解 ${rp.ok}/${rp.n}`}</p>${d.notes?`<div style="text-align:left" class=mut>💡 ${d.notes.map(esc).join('<br>💡 ')}</div>`:''}<button class=btn onclick="rpStart('${d.id}',rp.role)">もう一度${kb('a',()=>rpStart(d.id,rp.role))}</button><button class=btn onclick="rpStart('${d.id}',rp.role=='A'?'B':'A')">役を交代 ⇄${kb('Enter',()=>rpStart(d.id,rp.role=='A'?'B':'A'))}</button></div>`;return h}
+ if(rp.i>=d.turns.length){h+=`</div><div class="card center" style="margin-top:14px"><p class=ja style="font-size:20px">おわり！${RPSAY?'':` 選択の正解 ${rp.ok}/${rp.n}`}</p>${d.notes?`<div style="text-align:left" class=mut>${d.notes.map(esc).join('<br>')}</div>`:''}<button class=btn onclick="rpStart('${d.id}',rp.role)">もう一度${kb('a',()=>rpStart(d.id,rp.role))}</button><button class=btn onclick="rpStart('${d.id}',rp.role=='A'?'B':'A')">役を交代 ⇄${kb('Enter',()=>rpStart(d.id,rp.role=='A'?'B':'A'))}</button></div>`;return h}
  const x=line(rp.i);
  if(d.turns[rp.i].s!=rp.role)return h+`<div class=bub><div class=who>${esc(you)}</div>${tl(x.th,x.rom,x.k,{ja:x.ja,hide:true,fs:RPSAY?18:22})}</div></div><div class="center act" style="margin-top:10px"><button class=btn onclick="rpNext()">次へ →${kb('Enter',rpNext)}</button></div>`;
  const p=rp.pick;
@@ -465,7 +512,7 @@ function conv(){if(!rp&&RPSAY){const d=DL[(st._cv||0)%DL.length];fresh();rp={d,r
  else{if(!rp.opts)rp.opts=rpOpts();const {ok,o}=rp.opts;if(!RPSAY)h+=`<p class=mut style="margin:0">${esc(x.en)}</p>`;
   h+=o.map((y,i)=>`<button class="opt ${p!=null?(ok.some(z=>z.th==y.th)?'ok':i==p?'ng':''):''}" ${p!=null?'disabled':''} onclick="rpPick(${i})">${p==null?kb(String(i+1),()=>rpPick(i)):''}<span class=sp><span class=th style="font-size:22px">${esc(y.th)}</span><br><span class=rom>${esc(y.rom)}</span></span>${p!=null?`<span class=mut>${esc(y.ja)}</span>`:''}${sayS(y.th,'m')}</button>`).join('')}
  if(p!=null)h+=`${x.alt?`<p class=mut>ほかの言い方：${x.alt.map(a=>`<span class=th>${esc(a.th)}</span>${RPSAY?'':`（${esc(a.ja)}）`}`).join('、')}</p>`:''}
- <div class=row style="justify-content:center;gap:6px;margin-top:6px"><button class="btn ghost sm" onclick="shadow(line(rp.i).th,'m')">🔁 3回流す${kb('s',()=>shadow(x.th,'m'))}</button><button class="btn ghost sm" onclick="recT()">${rec?'⏹ 停止':'🎙 録音'}${kb('r',recT)}</button>${recURL?`<button class="btn ghost sm" onclick="new Audio(recURL).play()">▶ 自分${kb('p',()=>new Audio(recURL).play())}</button>`:''}</div>
+ <div class=row style="justify-content:center;gap:6px;margin-top:6px"><button class="btn ghost sm" onclick="shadow(line(rp.i).th,'m')">3回流す${kb('s',()=>shadow(x.th,'m'))}</button><button class="btn ghost sm" onclick="recT()">${rec?'⏹ 停止':'🎙 録音'}${kb('r',recT)}</button>${recURL?`<button class="btn ghost sm" onclick="new Audio(recURL).play()">▶ 自分${kb('p',()=>new Audio(recURL).play())}</button>`:''}</div>
  ${gradeUI('rpGr',RPSAY?['× 出ない','△ 時間かかった','○ すぐ言えた']:['× 言えない','△ 見ながら','○ 言えた'],'d:'+d.id+':'+rp.i)}`;
  return h+'</div>'}
 function rpNext(){rp.i++;rp.pick=null;rp.opts=null;recURL=null;fresh();render();rpAuto();scrollTo(0,document.body.scrollHeight)}
@@ -476,8 +523,8 @@ async function recT(){try{if(rec){rec.stop();return}const s=await navigator.medi
 // ---------- sentences (practice) ----------
 let sq=null,sr=false;
 function sent(){if(sub.s=='build')return seg('s',SSEG())+build();if(!sq){fresh();sq=rnd(SU());sr=false;if(sub.s=='read')speak(sq.t,SG)}
- const body=sub.s=='read'?`<div class=card>${tl(sq.t,sq.r,sq.k,{fs:26,g:SG})}${sr?`<p class=ja style="font-size:18px;margin:8px 0 0">${esc(sq.j)}</p>`:`<p class=mut>読んで意味を考える。分からない語はタップ。</p>`}</div>`
- :`<div class="card center"><p class=ja style="font-size:20px;margin:4px 0">${esc(sq.j)}</p></div>${sr?`<div class=card>${tl(sq.t,sq.r,sq.k,{fs:26,g:SG})}</div>`:`<p class="mut center">${L.name}で声に出して言ってから表示</p>`}`;
+ const body=sub.s=='read'?`<div class=card>${tl(sq.t,sq.r,sq.k,{fs:26,g:SG})}${sr?`<p class=ja style="font-size:18px;margin:8px 0 0">${esc(sq.j)}</p>`:''}</div>`
+ :`<div class="card center"><p class=ja style="font-size:20px;margin:4px 0">${esc(sq.j)}</p></div>${sr?`<div class=card>${tl(sq.t,sq.r,sq.k,{fs:26,g:SG})}</div>`:''}`;
  const show=()=>{sr=true;if(sub.s=='say')speak(sq.t,SG);render()},nx=()=>{sq=null;render()};
  return seg('s',SSEG())+body+`<div class="center act">${sr?'':`<button class=btn onclick="sr=true;${sub.s=='say'?'speak(sq.t,SG);':''}render()">${sub.s=='read'?'意味を見る':L.name+'を見る'}${kb('Enter',show)}</button>`}<button class="btn ghost" onclick="sq=null;render()">次へ →${kb(sr?'Enter':'n',nx)}</button></div>`}
 const SSEG=()=>[['read','読む'],['say','言う'],['build','並べ替え']];
@@ -488,17 +535,17 @@ let bd=null;
 function build(){if(!bd){fresh();const ok=SU().filter(x=>{const n=words(x).length;return n>=2&&n<=10});const x=rnd(ok),w=words(x);bd={x,w,tiles:shuf(w.map((t,i)=>({t,i}))),got:[],res:null};if(bd.tiles.every((t,i)=>t.i==i))bd.tiles.reverse()}
  const {x,tiles,got,res}=bd,sep=x.k?'':' ',full=got.map(i=>tiles[i].t).join(sep);
  return `<div class="card center"><p class=ja style="font-size:20px;margin:0">${esc(x.j)}</p>${x.p?`<p class=mut style="margin:4px 0 0">文型：${esc(x.p)}</p>`:''}</div>
- <div class=card style="min-height:70px"><div class=thl style="font-size:23px">${esc(full)||'<span class=mut style="font-size:14px">下の語をタップ（数字キー）して並べる</span>'}</div></div>
+ <div class=card style="min-height:70px"><div class=thl style="font-size:23px">${esc(full)}</div></div>
  <div class=row style="justify-content:center;gap:8px">${tiles.map((t,i)=>`<button class="opt" style="width:auto;margin:0;padding:8px 14px;min-height:44px${got.includes(i)?';opacity:.25':''}" ${got.includes(i)||res?'disabled':''} onclick="bdTap(${i})"><span class=th style="font-size:21px">${esc(t.t)}</span>${!got.includes(i)&&!res&&i<9?kb(String(i+1),()=>bdTap(i)):''}</button>`).join('')}</div>
- ${res?`<div class=card style="margin-top:12px;border:2px solid var(${res=='ok'?'--ok':'--ng'})"><b style="color:var(${res=='ok'?'--ok':'--ng'})">${res=='ok'?'○ 正解':'× 正しい順番'}</b>${tl(x.t,x.r,x.k,{fs:23,g:SG})}${res!='ok'?'<p class=mut>語順が違っても通じる場合あり。まずはこの形を覚える。</p>':''}</div>`:''}
+ ${res?`<div class=card style="margin-top:12px;border:2px solid var(${res=='ok'?'--ok':'--ng'})"><b style="color:var(${res=='ok'?'--ok':'--ng'})">${res=='ok'?'○ 正解':'× 正しい順番'}</b>${tl(x.t,x.r,x.k,{fs:23,g:SG})}</div>`:''}
  <div class=center style="margin-top:10px">${res?`<button class=btn onclick="bd=null;render()">次へ →${kb('Enter',()=>{bd=null;render()})}</button>`:`<button class="btn ghost" onclick="bd.got.pop();render()">1つ戻す${kb('Backspace',()=>{bd.got.pop();render()})}</button><button class="btn ghost" onclick="bd.got=[];render()">やり直し</button>`}</div>`}
 function bdTap(i){if(bd.res||bd.got.includes(i))return;bd.got.push(i);if(bd.got.length==bd.tiles.length)bdCheck();render()}
 function bdCheck(){const ok=bd.got.map(i=>bd.tiles[i].t).join('|')==bd.w.join('|');bd.res=ok?'ok':'ng';st._bd=st._bd||{n:0,c:0};st._bd.n++;if(ok)st._bd.c++;mark();save();speak(bd.x.t,SG)}
 // ---------- natural or not (en) ----------
 let fx=null;
 function fixQ(){const F=D.fix||[];if(!fx){fresh();const x=rnd(F);fx={x,o:shuf([x.bad,x.good]),a:null}}const {x,o,a}=fx,v=st._fx||{n:0,c:0};
- return `<p class=mut>どちらがネイティブらしい？ 正答率 ${v.n?Math.round(v.c/v.n*100):0}%（${v.c}/${v.n}）</p>`+o.map((y,i)=>`<button class="opt ${a!=null?(y==x.good?'ok':i==a?'ng':''):''}" ${a!=null?'disabled':''} onclick="fxA(${i})">${a==null?kb(String(i+1),()=>fxA(i)):''}<span class="sp thl" style="font-size:18px">${esc(y)}</span>${sayS(y)}</button>`).join('')+
- (a!=null?`<div class=card><p style="margin:0">💡 ${esc(x.why)}</p></div><div class="center act"><button class=btn onclick="fx=null;render()">次へ →${kb('Enter',()=>{fx=null;render()})}</button></div>`:'')}
+ return o.map((y,i)=>`<button class="opt ${a!=null?(y==x.good?'ok':i==a?'ng':''):''}" ${a!=null?'disabled':''} onclick="fxA(${i})">${a==null?kb(String(i+1),()=>fxA(i)):''}<span class="sp thl" style="font-size:18px">${esc(y)}</span>${sayS(y)}</button>`).join('')+
+ (a!=null?`<div class=card><p style="margin:0">${esc(x.why)}</p></div><div class="center act"><button class=btn onclick="fx=null;render()">次へ →${kb('Enter',()=>{fx=null;render()})}</button></div>`:'')}
 function fxA(i){if(fx.a!=null)return;fx.a=i;st._fx=st._fx||{n:0,c:0};st._fx.n++;if(fx.o[i]==fx.x.good)st._fx.c++;mark();save();speak(fx.x.good);render()}
 // ---------- script ----------
 const CL={'中':'中子音','高':'高子音','低':'低子音'};
@@ -534,7 +581,7 @@ function tone(){return `<div class=card><b>声調は3つで決まる</b><ol styl
 let rd=null;
 const firstCons=t=>{for(const ch of t){const i=D.cons.findIndex(c=>c[0]==ch);if(i>=0)return D.cons[i]}};
 function read(){if(!rd){fresh();const p=C.filter(c=>c.t.length<=6&&st[c.t]);rd={x:rnd(p.length>=10?p:C.filter(c=>c.t.length<=6)),s:false}}const x=rd.x,fc=firstCons(x.t);
- return `<p class=mut>ローマ字なしで読む練習。声に出してから答えを見る。</p><div class="card center"><div class="th big">${esc(x.t)}</div>${fc?`<p class=mut>最初の子音 <span class="th c${fc[6]}" style="font-size:20px">${fc[0]}</span> ＝ ${CL[fc[6]]}</p>`:''}
+ return `<div class="card center"><div class="th big">${esc(x.t)}</div>${fc?`<p class=mut>最初の子音 <span class="th c${fc[6]}" style="font-size:20px">${fc[0]}</span> ＝ ${CL[fc[6]]}</p>`:''}
  ${rd.s?`<div class=rom style="font-size:20px;filter:none">${esc(x.r)}</div><p class=ja>${esc(x.j)}</p>${say(x.t,1)}`:`<button class=btn onclick="rd.s=true;speak(rd.x.t);render()">答えを見る${kb('Enter',()=>{rd.s=true;speak(rd.x.t);render()})}</button>`}</div>
  ${rd.s?gradeUI('rdGr',['× 読めない','△ 一部','○ 読めた']):''}`}
 function rdGr(q){st._rd=st._rd||{n:0,c:0};st._rd.n++;if(q==2)st._rd.c++;mark();save();rd=null;render()}
@@ -542,8 +589,7 @@ let wr=null;
 function write(){if(!wr)wr={mode:'c'};if(!wr.x)wr.x=wr.mode=='c'?(()=>{const c=rnd(D.cons);return {t:c[0],r:c[1]+' '+c[2],j:c[4]+'の'+c[0]}})():rnd(C.filter(c=>c.t.length<=5));wr.guide=wr.guide??true;
  const x=wr.x;return `<div class=row style="margin-bottom:8px"><select onchange="wr={mode:this.value};render()"><option value=c ${wr.mode=='c'?'selected':''}>子音1字</option><option value=w ${wr.mode=='w'?'selected':''}>単語（テスト形式）</option></select><span class=sp></span><label class=mut><input type=checkbox ${wr.guide?'checked':''} onchange="wr.guide=this.checked;drawGuide()"> お手本を薄く表示</label></div>
  <div class="card center" style="padding:12px"><p class=ja style="margin:0;font-size:18px">${esc(x.j)}</p><div class=rom>${esc(x.r)}</div>${say(x.t)}</div>
- <canvas id=cv width=600 height=600 aria-label="手書き欄"></canvas><div class=center style="margin-top:8px"><button class="btn ghost" onclick="clr()">消す</button><button class="btn ghost" onclick="wr.guide=true;drawGuide()">答え合わせ</button><button class=btn onclick="wr.x=null;render()">次へ →</button></div>
- <p class=mut>書き順のコツ：丸（หัว）があれば丸から書き始める。上下の母音・声調記号は子音のあとに書く。</p>`}
+ <canvas id=cv width=600 height=600 aria-label="手書き欄"></canvas><div class=center style="margin-top:8px"><button class="btn ghost" onclick="clr()">消す</button><button class="btn ghost" onclick="wr.guide=true;drawGuide()">答え合わせ</button><button class=btn onclick="wr.x=null;render()">次へ →</button></div>`}
 let ink=[];
 function drawGuide(){const cv=$('#cv');if(!cv)return;const g=cv.getContext('2d'),dk=matchMedia('(prefers-color-scheme:dark)').matches;g.clearRect(0,0,600,600);
  g.strokeStyle=dk?'#2b3633':'#ece7de';g.lineWidth=2;[200,400].forEach(y=>{g.beginPath();g.moveTo(0,y);g.lineTo(600,y);g.stroke()});
@@ -588,12 +634,12 @@ function bgStart(){hush();BG.q=shuf(bgList());BG.i=0;if(!BG.q.length)return toas
  if(!BG.el){BG.el=new Audio();BG.el.volume=VOL;BG.el.onended=()=>{BG.i++;bgPlay()};
   if('mediaSession'in navigator){navigator.mediaSession.setActionHandler('nexttrack',()=>{BG.i++;bgPlay()});navigator.mediaSession.setActionHandler('pause',()=>{BG.el.pause();bgUI()});navigator.mediaSession.setActionHandler('play',()=>{BG.el.play();bgUI()})}}
  bgPlay()}
-function bgUI(){const x=BG.q[BG.i%BG.q.length];if(!x)return;sheet(`<b>🎧 聞き流し</b><div class="center" style="margin:10px 0"><div class=th style="font-size:22px">${esc(x.t)}</div><div class=mut>${esc(x.j)}</div></div>
+function bgUI(){const x=BG.q[BG.i%BG.q.length];if(!x)return;sheet(`<b>聞き流し</b><div class="center" style="margin:10px 0"><div class=th style="font-size:22px">${esc(x.t)}</div><div class=mut>${esc(x.j)}</div></div>
  <div class=row><button class=btn onclick="BG.el.paused?BG.el.play():BG.el.pause();bgUI()">${BG.el.paused?'▶':'⏸'}</button><button class="btn ghost" onclick="BG.i++;bgPlay()">⏭</button><span class=sp></span><button class="btn ghost" onclick="BG.el.pause();closeSheet()">止める</button></div>`)}
 // ---------- shell ----------
 function seg(g,items){return `<div class=seg role=tablist>${items.map(([k,v])=>`<button role=tab class="${sub[g]==k?'on':''}" onclick="sub.${g}='${k}';${g=='s'?'sq=null;':''}fresh();render()">${v}</button>`).join('')}</div>`}
 const TABS=[['h','🏠','今日',today],['x','🎯','練習',prac],['m','🗺','進み',road]];
-function render(){SAY.length=0;W.length=0;K={};document.getElementById('nav').innerHTML=TABS.map(([k,i,v])=>`<button class="${tab==k?'on':''}" onclick="go('${k}')"><i>${i}</i>${v}</button>`).join('');M.innerHTML=TABS.find(t=>t[0]==tab)[3]();if(pr=='char'&&sub.c=='write')bindCanvas();if(tab=='m'&&sub.r=='u'){const c=$('.urow.cur');if(c&&!render.sc){render.sc=1;c.scrollIntoView({block:'center'})}}}
+function render(){SAY.length=0;W.length=0;K={};document.getElementById('nav').innerHTML=TABS.map(([k,i,v])=>`<button class="${tab==k?'on':''}" onclick="go('${k}')"><i>${i}</i>${v}</button>`).join('');M.innerHTML=TABS.find(t=>t[0]==tab)[3]();if(pr=='char'&&sub.c=='write')bindCanvas();bindSw();if(tab=='m'&&sub.r=='u'){const c=$('.urow.cur');if(c&&!render.sc){render.sc=1;c.scrollIntoView({block:'center'})}}}
 function subMove(d){const b=$('.seg');if(!b)return;const bs=[...b.children],i=bs.findIndex(x=>x.classList.contains('on'));const n=bs[(i+d+bs.length)%bs.length];if(n)n.click()}
 document.addEventListener('keydown',e=>{if((e.target.closest&&e.target.closest('textarea,input,select'))||$('#sh'))return;if(e.key=='ArrowRight')subMove(1);if(e.key=='ArrowLeft')subMove(-1);
  if((e.key=='@'||e.key=='[')&&!ses){const i=TABS.findIndex(t=>t[0]==tab);go(TABS[(i+(e.key=='['?1:-1)+TABS.length)%TABS.length][0])}});  // JIS keys right of P: main tabs
